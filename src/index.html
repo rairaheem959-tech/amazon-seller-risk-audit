@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Seller Risk Audit - Example</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; }
+  legend { font-weight: 600; }
+  label { display: block; margin: .25rem 0; }
+  button { padding: .6rem 1.2rem; font-size: 1rem; cursor: pointer; }
+  #result { margin-top: 1.5rem; padding: 1rem; border-radius: 6px; background: #f4f4f4; display: none; }
+</style>
+</head>
+<body>
+<h1>Amazon Seller Risk Audit (example)</h1>
+<p>A minimal example of the open-source scoring engine. This is a self-assessment, not a prediction of Amazon's decision.</p>
+
+<form id="audit"></form>
+<button type="button" id="check">Check my risk</button>
+<div id="result"></div>
+
+<p><small>Want the full version with more questions? Try the
+<a href="https://elitereinstatementpros.com/account-risk-audit/">free Amazon Account Risk Audit</a>.</small></p>
+
+<script src="logic.js"></script>
+<script>
+  // Serve the repository folder over HTTP (for example: python3 -m http.server)
+  // and open /src/index.html. Browsers block fetch() from file:// pages.
+  fetch('../data/questions.json')
+    .then(function (r) { return r.json(); })
+    .then(function (questions) {
+      var form = document.getElementById('audit');
+      questions.forEach(function (q) {
+        var fs = document.createElement('fieldset');
+        var lg = document.createElement('legend');
+        lg.textContent = q.category;
+        fs.appendChild(lg);
+        var p = document.createElement('p');
+        p.textContent = q.question;
+        fs.appendChild(p);
+        q.options.forEach(function (o, i) {
+          var label = document.createElement('label');
+          var input = document.createElement('input');
+          input.type = 'radio';
+          input.name = q.id;
+          input.value = i;
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(' ' + o.text));
+          fs.appendChild(label);
+        });
+        form.appendChild(fs);
+      });
+
+      var engine = new RiskAuditEngine(questions);
+      document.getElementById('check').addEventListener('click', function () {
+        var answers = [];
+        questions.forEach(function (q) {
+          var picked = form.querySelector('input[name="' + q.id + '"]:checked');
+          if (picked) answers.push({ questionId: q.id, selectedOptionIndex: Number(picked.value) });
+        });
+        if (answers.length < questions.length) {
+          alert('Please answer every question.');
+          return;
+        }
+        var res = engine.calculateRisk(answers);
+        var box = document.getElementById('result');
+        box.style.display = 'block';
+        box.innerHTML = '';
+        var h = document.createElement('h2');
+        h.textContent = res.riskLevel;
+        box.appendChild(h);
+        var s = document.createElement('p');
+        s.textContent = 'Score: ' + res.score + ' (' + res.percentage + '%)';
+        box.appendChild(s);
+        res.criticalFindings.forEach(function (f) {
+          var li = document.createElement('p');
+          li.textContent = '- ' + f.warning;
+          box.appendChild(li);
+        });
+      });
+    });
+</script>
+</body>
+</html>
